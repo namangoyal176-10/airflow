@@ -117,6 +117,20 @@ class TestPartitionedAssetTimetable:
         assert isinstance(timetable.get_partition_mapper(name="test_1"), Key1Mapper)
         assert isinstance(timetable.get_partition_mapper(uri="test_1"), Key1Mapper)
 
+    @pytest.mark.usefixtures("custom_partition_mapper_patch")
+    def test_get_partition_mapper_falls_back_to_uri_when_name_misses(self):
+        ser_asset = ensure_serialized_asset(Asset(name="daily", uri="s3://bucket/daily"))
+        ref_by_uri = ensure_serialized_asset(Asset.ref(uri="s3://bucket/daily"))
+
+        timetable = PartitionedAssetTimetable(
+            assets=ser_asset,
+            partition_mapper_config={ref_by_uri: Key1Mapper()},
+        )
+        assert isinstance(
+            timetable.get_partition_mapper(name="daily", uri="s3://bucket/daily"),
+            Key1Mapper,
+        )
+
     def test_partition_mapper_info_default_identity_mapper(self):
         timetable = PartitionedAssetTimetable(assets=Asset("a"))
         assert timetable.partition_mapper_info == [{"name": "a", "uri": "a", "is_rollup": False}]
