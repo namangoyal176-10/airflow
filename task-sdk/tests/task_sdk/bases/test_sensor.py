@@ -455,6 +455,25 @@ class TestBaseSensor:
             for idx, expected in enumerate([2, 6, 13, 30, 30, 30, 30, 30]):
                 assert sensor._get_next_poke_interval(started_at, run_duration, idx) == expected
 
+    @pytest.mark.parametrize("max_wait", [0, timedelta(0)])
+    def test_sensor_with_exponential_backoff_on_and_zero_max_wait(self, max_wait):
+        sensor = DummySensor(
+            task_id=SENSOR_OP,
+            return_value=None,
+            poke_interval=10,
+            timeout=60,
+            exponential_backoff=True,
+            max_wait=max_wait,
+        )
+
+        with time_machine.travel(DEFAULT_DATE):
+            started_at = timezone.utcnow() - timedelta(seconds=10)
+
+            def run_duration():
+                return (timezone.utcnow() - started_at).total_seconds()
+
+            assert sensor._get_next_poke_interval(started_at, run_duration, 1) == 0.0
+
     def test_reschedule_and_retry_timeout(self, mock_supervisor_comms, make_sensor, time_machine, run_task):
         """
         Test mode="reschedule", retries and timeout configurations interact correctly.

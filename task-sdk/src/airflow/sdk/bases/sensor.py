@@ -321,7 +321,7 @@ class BaseSensorOperator(BaseOperator):
         delay_backoff_in_seconds = min(modded_hash, timedelta.max.total_seconds() - 1)
         new_interval = min(self.timeout - int(run_duration()), delay_backoff_in_seconds)
 
-        if self.max_wait:
+        if self.max_wait is not None:
             new_interval = min(self.max_wait.total_seconds(), new_interval)
 
         self.log.info("new %s interval is %s", self.mode, new_interval)
