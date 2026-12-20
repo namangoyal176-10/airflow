@@ -371,10 +371,7 @@ class DmsHook(AwsBaseHook):
             return arn
 
         except ClientError as err:
-            err_str = (
-                f"Error: {err.get('Error', '').get('Code', '')}: {err.get('Error', '').get('Message', '')}"
-            )
-            self.log.error("Error while creating replication config: %s", err_str)
+            self.log.error("Error while creating replication config: %s", self._format_client_error(err))
             raise err
 
     def describe_replications(self, filters: list[dict[str, Any]] | None = None, **kwargs) -> list[dict]:
@@ -412,11 +409,13 @@ class DmsHook(AwsBaseHook):
             self.conn.delete_replication_config(ReplicationConfigArn=replication_config_arn)
 
         except ClientError as err:
-            err_str = (
-                f"Error: {err.get('Error', '').get('Code', '')}: {err.get('Error', '').get('Message', '')}"
-            )
-            self.log.error("Error while deleting replication config: %s", err_str)
+            self.log.error("Error while deleting replication config: %s", self._format_client_error(err))
             raise err
+
+    @staticmethod
+    def _format_client_error(err: ClientError) -> str:
+        error_info = err.response.get("Error", {})
+        return f"Error: {error_info.get('Code', '')}: {error_info.get('Message', '')}"
 
     def start_replication(
         self,

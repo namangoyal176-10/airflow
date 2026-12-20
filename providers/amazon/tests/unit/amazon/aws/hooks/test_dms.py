@@ -22,6 +22,7 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from botocore.exceptions import ClientError
 from dateutil import parser
 
 from airflow.providers.amazon.aws.hooks.dms import DmsHook, DmsTaskWaiterStatus
@@ -570,3 +571,42 @@ class TestDmsHook:
             StartReplicationType="cdc",
             CdcStartTime=parser.parse("2022-01-01T00:00:00Z"),
         )
+
+    @pytest.mark.parametrize(
+        "error_response",
+        [
+            {"Error": {"Code": "ResourceAlreadyExistsFault", "Message": "already exists"}},
+            {},
+        ],
+    )
+    @mock.patch.object(DmsHook, "conn", new_callable=mock.MagicMock, spec=["create_replication_config"])
+    def test_create_replication_config_client_error(self, mock_conn, error_response):
+        mock_conn.create_replication_config.side_effect = ClientError(
+            error_response, "CreateReplicationConfig"
+        )
+
+        with pytest.raises(ClientError):
+            self.dms.create_replication_config(
+                replication_config_id=MOCK_REPLICATION_CONFIG["ReplicationConfigIdentifier"],
+                source_endpoint_arn=MOCK_REPLICATION_CONFIG["SourceEndpointArn"],
+                target_endpoint_arn=MOCK_REPLICATION_CONFIG["TargetEndpointArn"],
+                compute_config=MOCK_REPLICATION_CONFIG["ComputeConfig"],
+                replication_type=MOCK_REPLICATION_CONFIG["ReplicationType"],
+                table_mappings=MOCK_REPLICATION_CONFIG["TableMappings"],
+            )
+
+    @pytest.mark.parametrize(
+        "error_response",
+        [
+            {"Error": {"Code": "ResourceNotFoundFault", "Message": "not found"}},
+            {},
+        ],
+    )
+    @mock.patch.object(DmsHook, "conn", new_callable=mock.MagicMock, spec=["delete_replication_config"])
+    def test_delete_replication_config_client_error(self, mock_conn, error_response):
+        mock_conn.delete_replication_config.side_effect = ClientError(
+            error_response, "DeleteReplicationConfig"
+        )
+
+        with pytest.raises(ClientError):
+            self.dms.delete_replication_config(replication_config_arn=MOCK_TASK_ARN)
